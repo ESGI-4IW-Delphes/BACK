@@ -21,6 +21,14 @@ npm start
 
 L'API répond sur `http://localhost:3000/health`.
 
+### Authentification
+
+Après application du script `db/001_init.sql` à PostgreSQL et configuration de
+`DATABASE_URL` et `JWT_SECRET` dans `.env` :
+
+- `POST /auth/register` accepte `email`, `password`, `firstName` et `lastName` en JSON.
+- `POST /auth/login` accepte `email` et `password` en JSON et renvoie un jeton valable 8 heures pour un compte actif.
+
 ## Statut
 
 - [ ] Serveur Express (endpoint `/health`)
