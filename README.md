@@ -28,6 +28,10 @@ Après application du script `db/001_init.sql` à PostgreSQL et configuration de
 
 - `POST /auth/register` accepte `email`, `password`, `firstName` et `lastName` en JSON.
 - `POST /auth/login` accepte `email` et `password` en JSON et renvoie un jeton valable 8 heures pour un compte actif.
+- `GET /auth/me` renvoie les informations du compte identifié par l'en-tête `Authorization: Bearer <token>`.
+
+Les rôles sont lus depuis le jeton : une modification de rôle ou une suspension
+n'invalide pas un jeton déjà émis avant son expiration.
 
 ## Statut
 

@@ -2,6 +2,7 @@ import { Router } from 'express'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import { pool } from '../db.js'
+import { requireAuth } from '../middleware/auth.js'
 
 export const authRouter = Router()
 
@@ -41,4 +42,12 @@ authRouter.post('/login', async (req, res) => {
     { expiresIn: '8h' }
   )
   res.json({ token, user: { id: user.id, email: user.email, role: user.role } })
+})
+
+authRouter.get('/me', requireAuth, async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT id, email, first_name, last_name, role FROM users WHERE id = $1',
+    [req.user.id]
+  )
+  res.json(rows[0])
 })
