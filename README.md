@@ -33,6 +33,14 @@ Après application du script `db/001_init.sql` à PostgreSQL et configuration de
 Les rôles sont lus depuis le jeton : une modification de rôle ou une suspension
 n'invalide pas un jeton déjà émis avant son expiration.
 
+### Dossiers
+
+Les routes `/dossiers` nécessitent un jeton Bearer. `POST /dossiers` crée un
+dossier dans une campagne en phase d'ouverture avec `campaignId`, `title` et,
+facultativement, `content` et `budgetRequested`. `GET /dossiers` et
+`GET /dossiers/:id` limitent l'accès aux dossiers de leur auteur, sauf pour
+les rôles `commission` et `admin`.
+
 ## Statut
 
 - [ ] Serveur Express (endpoint `/health`)
