@@ -41,6 +41,12 @@ facultativement, `content` et `budgetRequested`. `GET /dossiers` et
 `GET /dossiers/:id` limitent l'accès aux dossiers de leur auteur, sauf pour
 les rôles `commission` et `admin`.
 
+`PATCH /dossiers/:id/decision` accepte une décision `approved` ou `rejected`
+pour un dossier en attente. `POST /dossiers/:id/comments` ajoute un commentaire.
+Ces deux opérations sont réservées à `commission` et `admin`.
+`GET /dossiers/:id/comments` est accessible à tout utilisateur authentifié,
+même s'il n'est pas l'auteur du dossier.
+
 ## Statut
 
 - [ ] Serveur Express (endpoint `/health`)
