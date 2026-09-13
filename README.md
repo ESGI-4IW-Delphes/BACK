@@ -47,6 +47,13 @@ Ces deux opérations sont réservées à `commission` et `admin`.
 `GET /dossiers/:id/comments` est accessible à tout utilisateur authentifié,
 même s'il n'est pas l'auteur du dossier.
 
+### Utilisateurs
+
+Les routes `/users` sont réservées aux administrateurs : `GET /users` liste les
+comptes, `PATCH /users/:id/role` modifie leur rôle et
+`PATCH /users/:id/status` les active ou les suspend. Un administrateur ne peut
+pas modifier son propre statut.
+
 ## Statut
 
 - [ ] Serveur Express (endpoint `/health`)
