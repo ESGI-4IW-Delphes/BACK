@@ -114,4 +114,46 @@ describe('/dossiers', () => {
     expect(response.status).toBe(404)
     expect(response.body).toEqual({ error: 'Dossier introuvable' })
   })
+
+  it.each([
+    ['employee', 1],
+    ['commission', 2],
+    ['admin', 2],
+  ])('allows %s to read authorized dossier comments', async (role, authorId) => {
+    const comments = [{ id: 4, dossier_id: 3, body: 'Avis' }]
+    vi.mocked(pool.query)
+      .mockResolvedValueOnce({ rows: [{ author_id: authorId }] })
+      .mockResolvedValueOnce({ rows: comments })
+
+    const response = await request(app).get('/dossiers/3/comments')
+      .set('Authorization', tokenFor(role))
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual(comments)
+    expect(pool.query).toHaveBeenNthCalledWith(
+      2, 'SELECT * FROM comments WHERE dossier_id = $1 ORDER BY created_at', ['3']
+    )
+  })
+
+  it('denies access to comments on another user’s dossier', async () => {
+    vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ author_id: 2 }] })
+
+    const response = await request(app).get('/dossiers/3/comments')
+      .set('Authorization', tokenFor('employee'))
+
+    expect(response.status).toBe(403)
+    expect(response.body).toEqual({ error: 'Accès interdit' })
+    expect(pool.query).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns 404 for comments on an unknown dossier', async () => {
+    vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] })
+
+    const response = await request(app).get('/dossiers/99/comments')
+      .set('Authorization', tokenFor('admin'))
+
+    expect(response.status).toBe(404)
+    expect(response.body).toEqual({ error: 'Dossier introuvable' })
+    expect(pool.query).toHaveBeenCalledTimes(1)
+  })
 })

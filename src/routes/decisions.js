@@ -39,6 +39,14 @@ decisionsRouter.post('/:id/comments', requireRole('commission', 'admin'), async 
 })
 
 decisionsRouter.get('/:id/comments', async (req, res) => {
+  const dossier = await pool.query('SELECT author_id FROM dossiers WHERE id = $1', [req.params.id])
+  if (!dossier.rows[0]) {
+    return res.status(404).json({ error: 'Dossier introuvable' })
+  }
+  const canSeeAll = ['commission', 'admin'].includes(req.user.role)
+  if (!canSeeAll && dossier.rows[0].author_id !== req.user.id) {
+    return res.status(403).json({ error: 'Accès interdit' })
+  }
   const { rows } = await pool.query(
     'SELECT * FROM comments WHERE dossier_id = $1 ORDER BY created_at',
     [req.params.id]
