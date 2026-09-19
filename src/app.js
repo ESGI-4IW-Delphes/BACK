@@ -1,3 +1,4 @@
+import cors from 'cors'
 import express from 'express'
 import { pool } from './db.js'
 import { authRouter } from './routes/auth.js'
@@ -8,6 +9,7 @@ import { usersRouter } from './routes/users.js'
 
 export const app = express()
 
+app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173' }))
 app.use(express.json())
 app.use('/auth', authRouter)
 app.use('/campaigns', campaignsRouter)

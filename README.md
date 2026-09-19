@@ -20,6 +20,8 @@ npm start
 ```
 
 L'API répond sur `http://localhost:3000/health`.
+L'origine frontend autorisée par CORS se configure avec `CORS_ORIGIN` dans
+`.env` ; par défaut, elle est `http://localhost:5173`.
 
 ### Authentification
 
