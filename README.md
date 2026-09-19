@@ -23,12 +23,13 @@ L'API répond sur `http://localhost:3000/health`.
 
 ### Authentification
 
-Après application du script `db/001_init.sql` à PostgreSQL et configuration de
-`DATABASE_URL` et `JWT_SECRET` dans `.env` :
+Après application des scripts `db/001_init.sql` puis `db/002_invitations.sql` à
+PostgreSQL et configuration de `DATABASE_URL` et `JWT_SECRET` dans `.env` :
 
 - `POST /auth/register` accepte `email`, `password`, `firstName` et `lastName` en JSON.
 - `POST /auth/login` accepte `email` et `password` en JSON et renvoie un jeton valable 8 heures pour un compte actif.
 - `GET /auth/me` renvoie les informations du compte identifié par l'en-tête `Authorization: Bearer <token>`.
+- `POST /auth/accept-invite` accepte un `token` d'invitation et un `password`, puis active le compte.
 
 Les rôles sont lus depuis le jeton : une modification de rôle ou une suspension
 n'invalide pas un jeton déjà émis avant son expiration.
@@ -53,6 +54,9 @@ Les routes `/users` sont réservées aux administrateurs : `GET /users` liste le
 comptes, `PATCH /users/:id/role` modifie leur rôle et
 `PATCH /users/:id/status` les active ou les suspend. Un administrateur ne peut
 pas modifier son propre statut.
+`POST /users/invite` crée un compte invité à partir de `email`, `firstName`,
+`lastName` et d'un `role` facultatif, et renvoie son jeton d'invitation.
+Ce jeton doit être transmis de manière sécurisée ; il n'a pas d'expiration.
 
 ## Statut
 
