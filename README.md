@@ -8,7 +8,8 @@ Les employés déposent leurs demandes pendant des fenêtres de temps (campagnes
 ## Stack
 
 - Node.js + Express
-- PostgreSQL (à venir)
+- PostgreSQL 17
+- JWT (jsonwebtoken), bcrypt, Vitest et Supertest
 - Docker, déploiement sur Docker Swarm
 - CI/CD : GitHub Actions, images publiées sur GHCR, déploiement déclenché par un tag `vX.Y.Z`
 
@@ -16,12 +17,31 @@ Les employés déposent leurs demandes pendant des fenêtres de temps (campagnes
 
 ```bash
 npm install
-npm start
+cp .env.example .env
+docker compose up -d
 ```
+
+Appliquer ensuite les migrations (une fois) :
+
+```bash
+Get-Content db/001_init.sql | docker compose exec -T db psql -U kairos -d kairos
+Get-Content db/002_invitations.sql | docker compose exec -T db psql -U kairos -d kairos
+```
+
+Lancer l'API : `npm run dev` (ou `npm start`).
 
 L'API répond sur `http://localhost:3000/health`.
 L'origine frontend autorisée par CORS se configure avec `CORS_ORIGIN` dans
 `.env` ; par défaut, elle est `http://localhost:5173`.
+
+### Variables d'environnement
+
+| Variable | Rôle |
+|---|---|
+| `PORT` | Port de l'API (3000 par défaut) |
+| `DATABASE_URL` | Connexion PostgreSQL |
+| `JWT_SECRET` | Clé de signature des jetons |
+| `CORS_ORIGIN` | Origine du front autorisée |
 
 ### Authentification
 
@@ -35,6 +55,14 @@ PostgreSQL et configuration de `DATABASE_URL` et `JWT_SECRET` dans `.env` :
 
 Les rôles sont lus depuis le jeton : une modification de rôle ou une suspension
 n'invalide pas un jeton déjà émis avant son expiration.
+
+### Campagnes
+
+`GET /campaigns` liste les campagnes (tout utilisateur connecté).
+`POST /campaigns` (admin) crée une campagne avec `name`, et facultativement
+`description`, `budgetTotal`, `startsAt`, `endsAt`.
+`PATCH /campaigns/:id/phase` (admin) fait passer la campagne en `ouverture`,
+`fermeture` ou `cloture`. Un dossier ne peut être déposé que pendant `ouverture`.
 
 ### Dossiers
 
@@ -60,16 +88,37 @@ pas modifier son propre statut.
 `lastName` et d'un `role` facultatif, et renvoie son jeton d'invitation.
 Ce jeton doit être transmis de manière sécurisée ; il n'a pas d'expiration.
 
+## Tests
+
+```bash
+npm test          # tests unitaires (base simulée)
+npm run test:int  # test d'intégration (base kairos_test)
+```
+
 ### Tests d'intégration
 
 Créer une base PostgreSQL locale dédiée nommée `kairos_test` sur le port 5433,
-accessible avec l'utilisateur `kairos`, puis lancer `npm run test:int` depuis
-`BACK`. **Chaque exécution supprime et recrée le schéma `public` de cette base**
-avant d'appliquer les migrations : ne pas y stocker de données à conserver.
+accessible avec l'utilisateur `kairos` :
+
+```bash
+docker compose exec db psql -U kairos -d kairos -c "CREATE DATABASE kairos_test;"
+```
+
+Puis lancer `npm run test:int` depuis `BACK`. **Chaque exécution supprime et
+recrée le schéma `public` de cette base** avant d'appliquer les migrations :
+ne pas y stocker de données à conserver.
 
 ## Statut
 
-- [ ] Serveur Express (endpoint `/health`)
+- [x] Serveur Express, connexion PostgreSQL, `/health`
+- [x] Authentification JWT, rôles, invitation, suspension
+- [x] Campagnes, dossiers, décisions, commentaires
+- [x] Tests unitaires et test d'intégration
 - [ ] Pipeline CI/CD (Docker, GHCR, Swarm)
-- [ ] Base de données et authentification
-- [ ] Endpoints métier (campagnes, dossiers, commentaires)
+- [ ] 2FA (bonus)
+
+## Limites
+
+- Pas d'envoi d'email : le jeton d'invitation est renvoyé à l'admin.
+- Pas de 2FA ni de limitation des tentatives de connexion.
+- Pas de vérification du budget total de la campagne à l'approbation.
