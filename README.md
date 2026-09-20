@@ -60,6 +60,13 @@ pas modifier son propre statut.
 `lastName` et d'un `role` facultatif, et renvoie son jeton d'invitation.
 Ce jeton doit être transmis de manière sécurisée ; il n'a pas d'expiration.
 
+### Tests d'intégration
+
+Créer une base PostgreSQL locale dédiée nommée `kairos_test` sur le port 5433,
+accessible avec l'utilisateur `kairos`, puis lancer `npm run test:int` depuis
+`BACK`. **Chaque exécution supprime et recrée le schéma `public` de cette base**
+avant d'appliquer les migrations : ne pas y stocker de données à conserver.
+
 ## Statut
 
 - [ ] Serveur Express (endpoint `/health`)
