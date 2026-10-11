@@ -6,6 +6,17 @@ export const dossiersRouter = Router()
 
 dossiersRouter.use(requireAuth)
 
+// Dossier + nom de l'auteur et de la campagne, pour que le front n'ait pas à les rechercher
+const DOSSIER_SELECT = `
+  SELECT d.*,
+         u.first_name AS author_first_name,
+         u.last_name  AS author_last_name,
+         u.email      AS author_email,
+         c.name       AS campaign_name
+  FROM dossiers d
+  JOIN users u ON u.id = d.author_id
+  JOIN campaigns c ON c.id = d.campaign_id`
+
 dossiersRouter.post('/', async (req, res) => {
   const { campaignId, title, content, budgetRequested } = req.body
   if (!campaignId || !title) {
@@ -30,16 +41,16 @@ dossiersRouter.post('/', async (req, res) => {
 dossiersRouter.get('/', async (req, res) => {
   const canSeeAll = ['commission', 'admin'].includes(req.user.role)
   const { rows } = canSeeAll
-    ? await pool.query('SELECT * FROM dossiers ORDER BY created_at DESC')
+    ? await pool.query(`${DOSSIER_SELECT} ORDER BY d.created_at DESC`)
     : await pool.query(
-        'SELECT * FROM dossiers WHERE author_id = $1 ORDER BY created_at DESC',
+        `${DOSSIER_SELECT} WHERE d.author_id = $1 ORDER BY d.created_at DESC`,
         [req.user.id]
       )
   res.json(rows)
 })
 
 dossiersRouter.get('/:id', async (req, res) => {
-  const { rows } = await pool.query('SELECT * FROM dossiers WHERE id = $1', [req.params.id])
+  const { rows } = await pool.query(`${DOSSIER_SELECT} WHERE d.id = $1`, [req.params.id])
   const dossier = rows[0]
   if (!dossier) {
     return res.status(404).json({ error: 'Dossier introuvable' })
