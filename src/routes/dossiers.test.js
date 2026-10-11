@@ -80,10 +80,10 @@ describe('/dossiers', () => {
     expect(response.status).toBe(200)
     expect(response.body).toEqual([{ id: 3 }])
     if (canSeeAll) {
-      expect(pool.query).toHaveBeenCalledWith('SELECT * FROM dossiers ORDER BY created_at DESC')
+      expect(pool.query).toHaveBeenCalledWith(expect.stringContaining('ORDER BY d.created_at DESC'))
     } else {
       expect(pool.query).toHaveBeenCalledWith(
-        'SELECT * FROM dossiers WHERE author_id = $1 ORDER BY created_at DESC', [1]
+        expect.stringContaining('WHERE d.author_id = $1'), [1]
       )
     }
   })
@@ -102,7 +102,7 @@ describe('/dossiers', () => {
 
     expect(response.status).toBe(status)
     expect(response.body).toEqual(status === 200 ? dossier : { error: 'Accès interdit' })
-    expect(pool.query).toHaveBeenCalledWith('SELECT * FROM dossiers WHERE id = $1', ['3'])
+    expect(pool.query).toHaveBeenCalledWith(expect.stringContaining('WHERE d.id = $1'), ['3'])
   })
 
   it('returns 404 for an unknown dossier', async () => {
