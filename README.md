@@ -108,6 +108,25 @@ Puis lancer `npm run test:int` depuis `BACK`. **Chaque exécution supprime et
 recrée le schéma `public` de cette base** avant d'appliquer les migrations :
 ne pas y stocker de données à conserver.
 
+## Déploiement
+
+Un tag `v*` lance les tests, publie l'image backend sur GHCR et déclenche le
+déploiement Swarm via l'environnement GitHub `production`. Celui-ci doit définir
+les variables `MASTER_HOST` et `GHCR_USER`, ainsi que les secrets
+`SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `JWT_SECRET`, `POSTGRES_PASSWORD` et
+`GHCR_PULL_TOKEN`. Le compte SSH `deploy` doit pouvoir utiliser Docker sur le
+manager Swarm et accéder aux images GHCR.
+
+Le script conserve l'image front déjà déployée, ou utilise `kairos-front:latest`
+au premier déploiement. La configuration Caddy route `/api` vers le backend.
+Les scripts SQL copiés sur le serveur ne s'exécutent automatiquement que lors
+de l'initialisation d'un volume PostgreSQL vide : les migrations ultérieures
+doivent être appliquées séparément. Les volumes locaux nécessitent également une
+planification adaptée en cas de déploiement Swarm sur plusieurs nœuds.
+
+Le mot de passe PostgreSQL est inséré dans une URL de connexion : utilisez des
+caractères compatibles sans échappement dans une URL.
+
 ## Statut
 
 - [x] Serveur Express, connexion PostgreSQL, `/health`
