@@ -1,0 +1,93 @@
+services:
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /home/deploy/kairos/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - kairos
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+
+  front:
+    image: ${FRONT_IMAGE:?FRONT_IMAGE manquant}
+    networks:
+      - kairos
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    deploy:
+      replicas: 1
+      update_config:
+        order: start-first
+        failure_action: rollback
+        monitor: 15s
+      rollback_config:
+        order: start-first
+      restart_policy:
+        condition: any
+
+  back:
+    image: ${BACK_IMAGE:?BACK_IMAGE manquant}
+    environment:
+      PORT: "3000"
+      DATABASE_URL: postgres://kairos:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@db:5432/kairos
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquant}
+      CORS_ORIGIN: https://kairos.moraneta.fr
+    networks:
+      - kairos
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    deploy:
+      replicas: 1
+      update_config:
+        order: start-first
+        failure_action: rollback
+        monitor: 15s
+      rollback_config:
+        order: start-first
+      restart_policy:
+        condition: any
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: kairos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}
+      POSTGRES_DB: kairos
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - /home/deploy/kairos/db:/docker-entrypoint-initdb.d:ro
+    networks:
+      - kairos
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kairos -d kairos"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+
+networks:
+  kairos:
+    driver: overlay
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

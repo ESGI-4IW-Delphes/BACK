@@ -1,0 +1,93 @@
+name: Test, build et déploiement
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Nom de l'image (en minuscules, exigé par GHCR)
+        id: meta
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kairos-back:${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.image }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configurer SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Envoyer les fichiers de déploiement
+        env:
+          MASTER_HOST: ${{ vars.MASTER_HOST }}
+          BACK_IMAGE: ${{ needs.build.outputs.image }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          GHCR_USER: ${{ vars.GHCR_USER }}
+          GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+        run: |
+          umask 077
+          {
+            printf 'BACK_IMAGE=%q\n' "$BACK_IMAGE"
+            printf 'JWT_SECRET=%q\n' "$JWT_SECRET"
+            printf 'POSTGRES_PASSWORD=%q\n' "$POSTGRES_PASSWORD"
+            printf 'GHCR_USER=%q\n' "$GHCR_USER"
+            printf 'GHCR_TOKEN=%q\n' "$GHCR_TOKEN"
+          } > deploy.env
+          ssh deploy@"$MASTER_HOST" 'mkdir -p ~/kairos/db'
+          scp deploy.env deploy@"$MASTER_HOST":~/kairos/.env
+          scp compose.swarm.yml deploy/Caddyfile deploy/deploy.sh deploy@"$MASTER_HOST":~/kairos/
+          scp db/*.sql deploy@"$MASTER_HOST":~/kairos/db/
+
+      - name: Déployer la stack
+        env:
+          MASTER_HOST: ${{ vars.MASTER_HOST }}
+        run: ssh deploy@"$MASTER_HOST" 'bash ~/kairos/deploy.sh'
+
+      - name: Vérifier que le site répond
+        run: curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors https://kairos.moraneta.fr/api/health
