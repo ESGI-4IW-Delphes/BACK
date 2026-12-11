@@ -62,32 +62,47 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-      - name: Envoyer les fichiers de déploiement
+      - name: Envoyer les fichiers montés dans les conteneurs
         env:
           MASTER_HOST: ${{ vars.MASTER_HOST }}
+        run: |
+          ssh deploy@"$MASTER_HOST" 'mkdir -p ~/kairos/db'
+          scp deploy/Caddyfile deploy@"$MASTER_HOST":~/kairos/Caddyfile
+          scp db/*.sql deploy@"$MASTER_HOST":~/kairos/db/
+
+      - name: Créer le contexte Docker vers le serveur
+        env:
+          MASTER_HOST: ${{ vars.MASTER_HOST }}
+        run: |
+          docker context create kairos --docker "host=ssh://deploy@${MASTER_HOST}"
+          docker context use kairos
+          docker context ls
+          docker version --format 'Docker du serveur : {{.Server.Version}}'
+
+      - name: Se connecter à GHCR
+        env:
+          GHCR_USER: ${{ vars.GHCR_USER }}
+          GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+      - name: Déployer la stack via le contexte
+        env:
           BACK_IMAGE: ${{ needs.build.outputs.image }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          GHCR_USER: ${{ vars.GHCR_USER }}
-          GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
         run: |
-          umask 077
-          {
-            printf 'BACK_IMAGE=%q\n' "$BACK_IMAGE"
-            printf 'JWT_SECRET=%q\n' "$JWT_SECRET"
-            printf 'POSTGRES_PASSWORD=%q\n' "$POSTGRES_PASSWORD"
-            printf 'GHCR_USER=%q\n' "$GHCR_USER"
-            printf 'GHCR_TOKEN=%q\n' "$GHCR_TOKEN"
-          } > deploy.env
-          ssh deploy@"$MASTER_HOST" 'mkdir -p ~/kairos/db'
-          scp deploy.env deploy@"$MASTER_HOST":~/kairos/.env
-          scp compose.swarm.yml deploy/Caddyfile deploy/deploy.sh deploy@"$MASTER_HOST":~/kairos/
-          scp db/*.sql deploy@"$MASTER_HOST":~/kairos/db/
+          # On garde la version du front déjà en ligne ; sinon la dernière publiée
+          if docker service inspect kairos_front >/dev/null 2>&1; then
+            FRONT_IMAGE=$(docker service inspect kairos_front --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
+          else
+            FRONT_IMAGE="ghcr.io/esgi-4iw-delphes/kairos-front:latest"
+          fi
+          export FRONT_IMAGE
+          echo "Image front utilisée : $FRONT_IMAGE"
 
-      - name: Déployer la stack
-        env:
-          MASTER_HOST: ${{ vars.MASTER_HOST }}
-        run: ssh deploy@"$MASTER_HOST" 'bash ~/kairos/deploy.sh'
+          docker stack deploy --with-registry-auth -c compose.swarm.yml kairos
+          docker stack ls
+          docker stack services kairos
 
       - name: Vérifier que le site répond
         run: curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors https://kairos.moraneta.fr/api/health
