@@ -133,7 +133,7 @@ caractères compatibles sans échappement dans une URL.
 - [x] Authentification JWT, rôles, invitation, suspension
 - [x] Campagnes, dossiers, décisions, commentaires
 - [x] Tests unitaires et test d'intégration
-- [ ] Pipeline CI/CD (Docker, GHCR, Swarm)
+- [x] Pipeline CI/CD (Docker, GHCR, Swarm)
 - [ ] 2FA (bonus)
 
 ## Limites
