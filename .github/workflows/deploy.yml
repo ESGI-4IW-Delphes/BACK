@@ -90,6 +90,7 @@ jobs:
           BACK_IMAGE: ${{ needs.build.outputs.image }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
           # On garde la version du front déjà en ligne ; sinon la dernière publiée
           if docker service inspect kairos_front >/dev/null 2>&1; then

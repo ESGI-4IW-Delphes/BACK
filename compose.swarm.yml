@@ -43,6 +43,8 @@ services:
       DATABASE_URL: postgres://kairos:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@db:5432/kairos
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquant}
       CORS_ORIGIN: https://kairos.moraneta.fr
+      NODE_ENV: production
+      SENTRY_DSN: ${SENTRY_DSN:-}
     networks:
       - kairos
     healthcheck:
