@@ -7,6 +7,7 @@ import { campaignsRouter } from './routes/campaigns.js'
 import { dossiersRouter } from './routes/dossiers.js'
 import { decisionsRouter } from './routes/decisions.js'
 import { usersRouter } from './routes/users.js'
+import { requireAuth, requireRole } from './middleware/auth.js'
 
 export const app = express()
 
@@ -26,6 +27,11 @@ app.get('/health', async (req, res) => {
     console.error('Health check database query failed:', err)
     res.status(500).json({ status: 'error', db: 'down' })
   }
+})
+
+// Route de démonstration : provoque volontairement une erreur 500 pour vérifier Sentry (admin uniquement)
+app.get('/debug-sentry', requireAuth, requireRole('admin'), () => {
+  throw new Error('Test Sentry back Kairos (production)')
 })
 
 Sentry.setupExpressErrorHandler(app)
