@@ -1,5 +1,6 @@
 import cors from 'cors'
 import express from 'express'
+import * as Sentry from '@sentry/node'
 import { pool } from './db.js'
 import { authRouter } from './routes/auth.js'
 import { campaignsRouter } from './routes/campaigns.js'
@@ -26,3 +27,5 @@ app.get('/health', async (req, res) => {
     res.status(500).json({ status: 'error', db: 'down' })
   }
 })
+
+Sentry.setupExpressErrorHandler(app)
