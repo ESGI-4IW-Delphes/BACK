@@ -40,11 +40,11 @@ services:
     image: ${BACK_IMAGE:?BACK_IMAGE manquant}
     environment:
       PORT: "3000"
-      DATABASE_URL: postgres://kairos:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@db:5432/kairos
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquant}
       CORS_ORIGIN: https://kairos.moraneta.fr
       NODE_ENV: production
-      SENTRY_DSN: ${SENTRY_DSN:-}
+    secrets:
+      - source: app_env
+        target: /app/.env
     networks:
       - kairos
     healthcheck:
@@ -88,6 +88,11 @@ services:
 networks:
   kairos:
     driver: overlay
+
+secrets:
+  app_env:
+    external: true
+    name: ${APP_ENV_SECRET:?APP_ENV_SECRET manquant}
 
 volumes:
   pgdata:

@@ -85,12 +85,27 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
         run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
 
-      - name: Déployer la stack via le contexte
+      - name: Créer le secret Swarm de la release
         env:
-          BACK_IMAGE: ${{ needs.build.outputs.image }}
+          VERSION: ${{ github.ref_name }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          SECRET="app_env_${VERSION}"
+          if docker secret inspect "$SECRET" >/dev/null 2>&1; then
+            echo "Le secret $SECRET existe déjà"
+          else
+            printf 'JWT_SECRET=%s\nDATABASE_URL=postgres://kairos:%s@db:5432/kairos\nSENTRY_DSN=%s\n' \
+              "$JWT_SECRET" "$POSTGRES_PASSWORD" "$SENTRY_DSN" \
+              | docker secret create "$SECRET" -
+          fi
+
+      - name: Déployer la stack via le contexte
+        env:
+          BACK_IMAGE: ${{ needs.build.outputs.image }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          APP_ENV_SECRET: app_env_${{ github.ref_name }}
         run: |
           # On garde la version du front déjà en ligne ; sinon la dernière publiée
           if docker service inspect kairos_front >/dev/null 2>&1; then
