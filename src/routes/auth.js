@@ -6,10 +6,19 @@ import { requireAuth } from '../middleware/auth.js'
 
 export const authRouter = Router()
 
+// Règle appliquée côté serveur : le contrôle du front peut être contourné
+const MIN_PASSWORD_LENGTH = 8
+const isValidPassword = (password) =>
+  typeof password === 'string' && password.length >= MIN_PASSWORD_LENGTH
+const PASSWORD_ERROR = `Le mot de passe doit faire au moins ${MIN_PASSWORD_LENGTH} caractères`
+
 authRouter.post('/register', async (req, res) => {
   const { email, password, firstName, lastName } = req.body
   if (!email || !password || !firstName || !lastName) {
     return res.status(400).json({ error: 'Champs manquants' })
+  }
+  if (!isValidPassword(password)) {
+    return res.status(400).json({ error: PASSWORD_ERROR })
   }
   const hash = await bcrypt.hash(password, 10)
   try {
@@ -56,6 +65,9 @@ authRouter.post('/accept-invite', async (req, res) => {
   const { token, password } = req.body
   if (!token || !password) {
     return res.status(400).json({ error: 'Champs manquants' })
+  }
+  if (!isValidPassword(password)) {
+    return res.status(400).json({ error: PASSWORD_ERROR })
   }
   const hash = await bcrypt.hash(password, 10)
   const { rows } = await pool.query(

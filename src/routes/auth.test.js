@@ -60,6 +60,43 @@ describe('POST /auth/register', () => {
   })
 })
 
+describe.each([
+  ['/auth/register', { email: 'employee@example.com', firstName: 'Ada', lastName: 'Lovelace' }],
+  ['/auth/accept-invite', { token: 'invite-token' }],
+])('password validation for POST %s', (path, fields) => {
+  it.each(['1234567', 12345678, { value: 'password' }])(
+    'rejects invalid password %j before hashing or querying',
+    async (password) => {
+      const response = await request(app).post(path).send({ ...fields, password })
+
+      expect(response.status).toBe(400)
+      expect(response.body).toEqual({ error: 'Le mot de passe doit faire au moins 8 caractères' })
+      expect(bcrypt.hash).not.toHaveBeenCalled()
+      expect(pool.query).not.toHaveBeenCalled()
+    }
+  )
+
+  it('accepts a password of exactly eight characters', async () => {
+    vi.mocked(bcrypt.hash).mockResolvedValue('password-hash')
+    vi.mocked(pool.query).mockResolvedValue({ rows: [{ id: 1 }] })
+
+    const response = await request(app).post(path).send({ ...fields, password: '12345678' })
+
+    expect(response.status).toBe(path === '/auth/register' ? 201 : 200)
+    expect(bcrypt.hash).toHaveBeenCalledWith('12345678', 10)
+    expect(pool.query).toHaveBeenCalled()
+  })
+
+  it('preserves the missing-fields error for an empty password', async () => {
+    const response = await request(app).post(path).send({ ...fields, password: '' })
+
+    expect(response.status).toBe(400)
+    expect(response.body).toEqual({ error: 'Champs manquants' })
+    expect(bcrypt.hash).not.toHaveBeenCalled()
+    expect(pool.query).not.toHaveBeenCalled()
+  })
+})
+
 describe('POST /auth/login', () => {
   const input = { email: 'employee@example.com', password: 'password' }
   const user = {
