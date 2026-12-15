@@ -157,3 +157,35 @@ describe('/dossiers', () => {
     expect(pool.query).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('GET /dossiers/stats', () => {
+  it('forbids employees', async () => {
+    const response = await request(app).get('/dossiers/stats')
+      .set('Authorization', tokenFor('employee'))
+
+    expect(response.status).toBe(403)
+    expect(pool.query).not.toHaveBeenCalled()
+  })
+
+  it('returns counts and budgets by status, with zeros for missing statuses', async () => {
+    vi.mocked(pool.query).mockResolvedValueOnce({
+      rows: [
+        { status: 'pending', count: 2, budget: 15000 },
+        { status: 'approved', count: 1, budget: 8000 },
+      ],
+    })
+
+    const response = await request(app).get('/dossiers/stats')
+      .set('Authorization', tokenFor('commission'))
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({
+      total: 3,
+      byStatus: {
+        pending: { count: 2, budget: 15000 },
+        approved: { count: 1, budget: 8000 },
+        rejected: { count: 0, budget: 0 },
+      },
+    })
+  })
+})

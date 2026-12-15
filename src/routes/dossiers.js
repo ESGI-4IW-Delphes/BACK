@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
-import { requireAuth } from '../middleware/auth.js'
+import { requireAuth, requireRole } from '../middleware/auth.js'
 
 export const dossiersRouter = Router()
 
@@ -47,6 +47,27 @@ dossiersRouter.get('/', async (req, res) => {
         [req.user.id]
       )
   res.json(rows)
+})
+
+// Statistiques par statut (déclarée avant '/:id', sinon "stats" serait lu comme un identifiant)
+dossiersRouter.get('/stats', requireRole('commission', 'admin'), async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT status,
+            COUNT(*)::int AS count,
+            COALESCE(SUM(budget_requested), 0)::float8 AS budget
+     FROM dossiers
+     GROUP BY status`
+  )
+  const byStatus = {
+    pending: { count: 0, budget: 0 },
+    approved: { count: 0, budget: 0 },
+    rejected: { count: 0, budget: 0 },
+  }
+  for (const row of rows) {
+    byStatus[row.status] = { count: row.count, budget: row.budget }
+  }
+  const total = Object.values(byStatus).reduce((sum, s) => sum + s.count, 0)
+  res.json({ total, byStatus })
 })
 
 dossiersRouter.get('/:id', async (req, res) => {
